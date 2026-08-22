@@ -268,16 +268,22 @@ async function downloadZip() {
   try {
     const zip = new JSZip();
     const useRename = els.autoRename.checked;
+    let packed = 0;
 
-    for (let i = 0; i < done.length; i++) {
-      const item = done[i];
+    // 依照 state.items 的原始上傳順序遍歷，確保檔名編號 = 上傳順序
+    for (let i = 0; i < state.items.length; i++) {
+      const item = state.items[i];
+      if (item.status !== 'done' || !item.outUrl) continue;
+
       const resp = await fetch(item.outUrl);
       const blob = await resp.blob();
+      // 用上傳順序的 index（i+1）命名，而非已轉換圖片的計數
       const name = useRename
         ? `sticker_${String(i + 1).padStart(2, '0')}.png`
         : item.file.name.replace(/\.[^.]+$/, '') + '_line.png';
       zip.file(name, blob);
-      updateToast(toast, `📦 打包中 (${i + 1} / ${done.length})`, ((i + 1) / done.length) * 100, name);
+      packed++;
+      updateToast(toast, `📦 打包中 (${packed} / ${done.length})`, (packed / done.length) * 100, name);
     }
 
     const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
