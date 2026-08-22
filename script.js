@@ -268,7 +268,14 @@ async function downloadZip() {
   try {
     const zip = new JSZip();
     const useRename = els.autoRename.checked;
+    const type = els.stickerType.value;
     let packed = 0;
+
+    // main / tab 通常只有 1 張，若有多張需警告
+    if (useRename && (type === 'main' || type === 'tab') && done.length > 1) {
+      showToast(`⚠️ ${type === 'main' ? '主圖' : '標籤圖'}偵測到多張`, 4000,
+        `LINE 每組只接受 1 個 ${type}.png，已自動加後綴區分`);
+    }
 
     // 依照 state.items 的原始上傳順序遍歷，確保檔名編號 = 上傳順序
     for (let i = 0; i < state.items.length; i++) {
@@ -277,9 +284,9 @@ async function downloadZip() {
 
       const resp = await fetch(item.outUrl);
       const blob = await resp.blob();
-      // 用上傳順序的 index（i+1）命名，而非已轉換圖片的計數
+      // 根據下拉類型決定符合 LINE 規格的檔名
       const name = useRename
-        ? `sticker_${String(i + 1).padStart(2, '0')}.png`
+        ? getOutputName(i, type, packed)
         : item.file.name.replace(/\.[^.]+$/, '') + '_line.png';
       zip.file(name, blob);
       packed++;
@@ -315,11 +322,36 @@ function triggerDownload(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
+/**
+ * 根據下拉選單類型決定輸出檔名
+ * @param {number} uploadIndex  - 該圖片在 state.items 的原始索引（0-based）
+ * @param {string} type         - 貼圖類型 ('sticker'|'main'|'tab'|'emoji'|'custom')
+ * @param {number} [packedCount=0] - 已打包的數量（用於 main/tab 出現多張時加後綴）
+ */
+function getOutputName(uploadIndex, type, packedCount = 0) {
+  switch (type) {
+    case 'main':
+      // LINE 規定只有一個 main.png；多張時加 _02 後綴並警告
+      return packedCount === 0 ? 'main.png' : `main_${String(packedCount + 1).padStart(2, '0')}.png`;
+    case 'tab':
+      // LINE 規定只有一個 tab.png；多張時加 _02 後綴並警告
+      return packedCount === 0 ? 'tab.png' : `tab_${String(packedCount + 1).padStart(2, '0')}.png`;
+    case 'sticker':
+    case 'emoji':
+    case 'custom':
+    default:
+      // LINE 規定：純數字 2 位，如 01.png、02.png
+      return `${String(uploadIndex + 1).padStart(2, '0')}.png`;
+  }
+}
+
 /** 下載單張 */
 function downloadSingle(item) {
   if (!item.outUrl) return;
+  const uploadIndex = state.items.indexOf(item);
+  const type = els.stickerType.value;
   const name = els.autoRename.checked
-    ? `sticker_${String(state.items.indexOf(item) + 1).padStart(2, '0')}.png`
+    ? getOutputName(uploadIndex, type)
     : item.file.name.replace(/\.[^.]+$/, '') + '_line.png';
   fetch(item.outUrl)
     .then(r => r.blob())
@@ -379,6 +411,11 @@ function cardClass(item) {
 function cardInnerHTML(item) {
   const thumbSrc = item.outUrl || item.origUrl;
   const statusInfo = getStatusInfo(item);
+  const uploadIndex = state.items.indexOf(item);
+  // 預覽輸出檔名（反映目前下拉選單設定）
+  const previewName = els.autoRename.checked
+    ? getOutputName(uploadIndex, els.stickerType.value)
+    : item.file.name.replace(/\.[^.]+$/, '') + '_line.png';
 
   return `
     <img class="card-thumb" src="${thumbSrc}" alt="${item.file.name}" loading="lazy" />
@@ -389,6 +426,7 @@ function cardInnerHTML(item) {
         <span class="card-status ${statusInfo.cls}">${statusInfo.text}</span>
       </div>
       ${item.outKB ? `<div class="card-meta" style="margin-top:2px;"><span>${item.outKB.toFixed(0)} KB</span><span>${item.outKB > 1024 ? '⚠ 超過 1MB' : '✓ 符合規格'}</span></div>` : ''}
+      <div class="card-meta" style="margin-top:3px;opacity:0.6;" title="下載時的輸出檔名">→ ${previewName}</div>
     </div>
     <div class="card-actions">
       <button class="card-btn convert-btn" data-id="${item.id}" title="重新轉換">⚡ 轉換</button>
@@ -711,10 +749,12 @@ function bindEvents() {
     if (e.dataTransfer.files.length > 0) addFiles(e.dataTransfer.files);
   });
 
-  // ── 貼圖類型切換 ──
+  // ── 貼圖類型切換：更新自訂尺寸顯示，並重繪卡片檔名預覽 ──
   els.stickerType.addEventListener('change', () => {
     els.customSizeGroup.style.display =
       els.stickerType.value === 'custom' ? '' : 'none';
+    // 重繪全部卡片以更新輸出檔名預覽
+    if (state.items.length > 0) renderGrid();
   });
 
   // ── 留白滑桿 ──
@@ -754,6 +794,11 @@ function bindEvents() {
   });
 
   // ── 快速功能 ──
+  els.autoRename.addEventListener('change', () => {
+    // 檔名模式切換時重繪卡片
+    if (state.items.length > 0) renderGrid();
+  });
+
   els.quickSticker.addEventListener('click', applyQuickSticker);
   els.quickSet.addEventListener('click', generateFullSet);
 }
