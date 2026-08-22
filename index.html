@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LINE 貼圖轉換工具 — 批次圖片處理</title>
+  <meta name="description" content="免費線上批次轉換圖片為 LINE 貼圖格式，自動調整尺寸、加入留白邊距，符合 LINE Creators Market 官方規格，一鍵下載 ZIP。" />
+  <meta property="og:title" content="LINE 貼圖轉換工具" />
+  <meta property="og:description" content="批次轉換圖片為符合 LINE 官方規格的 PNG 貼圖，完全在瀏覽器本機處理，保護隱私。" />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎨</text></svg>" />
+</head>
+<body>
+
+  <!-- ══ HEADER ══ -->
+  <header class="site-header">
+    <div class="container">
+      <div class="header-inner">
+        <div class="logo-icon">🎨</div>
+        <div class="logo-text">
+          <h1>LINE 貼圖轉換工具</h1>
+          <p>批次圖片處理 · 符合 LINE Creators Market 規格</p>
+        </div>
+        <div class="header-badge">
+          <span class="badge badge-green">✦ 完全免費</span>
+          <span class="badge badge-purple">🔒 本機處理</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══ MAIN ══ -->
+  <main class="container main-content">
+
+    <!-- ── 上方：控制面板 + 上傳區 ── -->
+    <div class="top-row">
+
+      <!-- 控制面板 -->
+      <aside class="card" id="control-panel">
+        <div class="card-title">⚙ 轉換設定</div>
+
+        <!-- 貼圖類型 -->
+        <div class="form-group">
+          <label class="form-label" for="sticker-type">貼圖類型</label>
+          <select id="sticker-type">
+            <option value="sticker">靜態貼圖（本體） 370×320 px</option>
+            <option value="main">主圖（Main） 240×240 px</option>
+            <option value="tab">標籤圖（Tab） 96×74 px</option>
+            <option value="emoji">表情貼（Emoji） 180×180 px</option>
+            <option value="custom">自訂尺寸</option>
+          </select>
+        </div>
+
+        <!-- 自訂尺寸（預設隱藏） -->
+        <div class="form-group" id="custom-size-group" style="display:none">
+          <label class="form-label">自訂尺寸 <span>（需為偶數）</span></label>
+          <div class="size-row">
+            <input type="number" id="custom-w" placeholder="寬 px" value="370" min="2" max="2000" step="2" aria-label="自訂寬度" />
+            <span class="size-sep">×</span>
+            <input type="number" id="custom-h" placeholder="高 px" value="320" min="2" max="2000" step="2" aria-label="自訂高度" />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- 縮放模式 -->
+        <div class="form-group">
+          <label class="form-label">縮放模式</label>
+          <div class="radio-group" role="radiogroup" aria-label="縮放模式">
+            <div class="radio-btn">
+              <input type="radio" name="fit-mode" id="mode-contain" value="contain" checked />
+              <label for="mode-contain">📦 等比填入</label>
+            </div>
+            <div class="radio-btn">
+              <input type="radio" name="fit-mode" id="mode-cover" value="cover" />
+              <label for="mode-cover">✂️ 裁切填滿</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 留白邊距 -->
+        <div class="form-group">
+          <label class="form-label" for="padding-range">留白邊距 <span>（建議 ≥ 10px）</span></label>
+          <div class="range-row">
+            <input type="range" id="padding-range" min="0" max="60" value="10" step="2" aria-label="留白邊距" />
+            <span class="range-val" id="padding-val">10 px</span>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- 背景處理 -->
+        <div class="form-group">
+          <label class="form-label">背景處理</label>
+          <div class="radio-group" role="radiogroup" aria-label="背景處理">
+            <div class="radio-btn">
+              <input type="radio" name="bg-mode" id="bg-transparent" value="transparent" checked />
+              <label for="bg-transparent">透明</label>
+            </div>
+            <div class="radio-btn">
+              <input type="radio" name="bg-mode" id="bg-white" value="white" />
+              <label for="bg-white">白色</label>
+            </div>
+            <div class="radio-btn">
+              <input type="radio" name="bg-mode" id="bg-custom" value="custom" />
+              <label for="bg-custom">自訂</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 自訂背景色 -->
+        <div class="form-group" id="bg-color-group" style="display:none">
+          <label class="form-label" for="bg-color">背景顏色</label>
+          <div class="color-row">
+            <input type="color" id="bg-color" value="#ffffff" aria-label="背景顏色選擇器" />
+            <input type="text" class="color-hex" id="bg-color-hex" value="#ffffff" maxlength="7" aria-label="背景顏色 Hex 值" />
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- 輸出品質 -->
+        <div class="form-group">
+          <div class="toggle-row">
+            <span class="toggle-label">偶數尺寸修正</span>
+            <label class="toggle">
+              <input type="checkbox" id="even-snap" checked aria-label="強制尺寸為偶數" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="toggle-row">
+            <span class="toggle-label">自動命名 sticker_01…</span>
+            <label class="toggle">
+              <input type="checkbox" id="auto-rename" checked aria-label="自動命名圖片" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <!-- 快速套用按鈕 -->
+        <div class="card-title" style="margin-top:4px">⚡ 快速套用</div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <button class="btn btn-ghost" id="quick-sticker" style="font-size:0.78rem;padding:8px 16px;border-radius:var(--r-md);">
+            🖼️ 套用靜態貼圖規格
+          </button>
+          <button class="btn btn-ghost" id="quick-set" style="font-size:0.78rem;padding:8px 16px;border-radius:var(--r-md);">
+            📦 生成完整貼圖套組
+          </button>
+        </div>
+      </aside>
+
+      <!-- 上傳區 -->
+      <div style="display:flex;flex-direction:column;gap:var(--sp-lg);">
+        <div class="upload-zone" id="upload-zone" role="button" tabindex="0" aria-label="點選或拖曳圖片至此上傳">
+          <div class="upload-icon">🖼️</div>
+          <p class="upload-title">拖曳圖片至此，或點選選擇</p>
+          <p class="upload-sub">支援 JPG、PNG、WEBP、GIF<br/>可一次選取多張圖片</p>
+          <div class="upload-types">
+            <span class="type-tag">JPG</span>
+            <span class="type-tag">PNG</span>
+            <span class="type-tag">WEBP</span>
+            <span class="type-tag">GIF</span>
+          </div>
+          <button class="upload-btn" type="button" id="upload-btn-click">選擇圖片</button>
+          <input type="file" id="file-input" multiple accept="image/jpeg,image/png,image/webp,image/gif" aria-hidden="true" />
+        </div>
+
+        <!-- LINE 規格速查 -->
+        <div class="spec-section">
+          <div class="card-title">📋 LINE 官方規格速查</div>
+          <div class="spec-grid">
+            <div class="spec-item">
+              <div class="spec-item-label">靜態貼圖本體</div>
+              <div class="spec-item-value">最大 370 × 320 px</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-item-label">主圖 (Main)</div>
+              <div class="spec-item-value">240 × 240 px</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-item-label">標籤圖 (Tab)</div>
+              <div class="spec-item-value">96 × 74 px</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-item-label">表情貼 (Emoji)</div>
+              <div class="spec-item-value">180 × 180 px</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-item-label">格式</div>
+              <div class="spec-item-value">PNG (RGB)</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-item-label">每張上限</div>
+              <div class="spec-item-value">1 MB</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-item-label">ZIP 上限</div>
+              <div class="spec-item-value">60 MB</div>
+            </div>
+            <div class="spec-item">
+              <div class="spec-item-label">建議留白</div>
+              <div class="spec-item-value">≥ 10 px</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 統計狀態列 ── -->
+    <div class="stats-bar" id="stats-bar">
+      <div class="stat-card" id="stat-total">
+        <span class="stat-icon">🖼️</span>
+        <div class="stat-body">
+          <span class="stat-value" id="stat-count">0</span>
+          <span class="stat-label">圖片總數</span>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-ok">
+        <span class="stat-icon">✅</span>
+        <div class="stat-body">
+          <span class="stat-value" id="stat-ok-count">0</span>
+          <span class="stat-label">符合規格</span>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-warn">
+        <span class="stat-icon">⚠️</span>
+        <div class="stat-body">
+          <span class="stat-value" id="stat-warn-count">0</span>
+          <span class="stat-label">待處理</span>
+        </div>
+      </div>
+      <div class="stat-card" id="stat-size">
+        <span class="stat-icon">📦</span>
+        <div class="stat-body">
+          <span class="stat-value" id="stat-zip-size">0 KB</span>
+          <span class="stat-label">預估 ZIP 大小</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── 操作列 ── -->
+    <div class="action-bar">
+      <button class="btn btn-primary" id="btn-convert-all" disabled>
+        <span class="btn-icon">⚡</span> 批次轉換全部
+      </button>
+      <button class="btn btn-secondary" id="btn-download-zip" disabled>
+        <span class="btn-icon">📦</span> 下載 ZIP
+      </button>
+      <div class="spacer"></div>
+      <button class="btn btn-ghost" id="btn-select-all" disabled>
+        全選
+      </button>
+      <button class="btn btn-danger" id="btn-clear-all" disabled>
+        <span class="btn-icon">🗑️</span> 清除全部
+      </button>
+    </div>
+
+    <!-- ── 預覽網格 ── -->
+    <section class="preview-section" aria-label="圖片預覽">
+      <div class="preview-header">
+        <h2>圖片預覽</h2>
+        <span class="preview-count" id="preview-count">0 張</span>
+      </div>
+      <div class="preview-grid" id="preview-grid">
+        <div class="empty-state">
+          <span class="es-icon">🖼️</span>
+          <p>尚未上傳圖片，請從上方拖曳或選取</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ══ FOOTER ══ -->
+  <footer class="site-footer">
+    <div class="container">
+      <p>LINE 貼圖轉換工具 · 圖片處理完全在您的瀏覽器本機進行，不上傳任何伺服器 🔒</p>
+      <p style="margin-top:4px;">規格參考：<a href="https://creator.line.me/zh-hant/guideline/sticker/" target="_blank" rel="noopener">LINE Creators Market 官方製作準則</a></p>
+    </div>
+  </footer>
+
+  <!-- ══ TOAST 容器 ══ -->
+  <div class="toast-container" id="toast-container" aria-live="polite" aria-label="通知"></div>
+
+  <!-- JSZip CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
