@@ -156,8 +156,6 @@ async function processImageBitmap(bitmap, cfg) {
   } else {
     // cover：裁切填滿 drawArea
     const scale = Math.max(drawAreaW / srcW, drawAreaH / srcH);
-    const scaledW = srcW * scale;
-    const scaledH = srcH * scale;
     dx = padding;
     dy = padding;
     dw = drawAreaW;
@@ -284,9 +282,9 @@ async function downloadZip() {
 
       const resp = await fetch(item.outUrl);
       const blob = await resp.blob();
-      // 根據下拉類型決定符合 LINE 規格的檔名
+      // 使用穩定的 uploadIndex，删除圖片後編號不偏移
       const name = useRename
-        ? getOutputName(i, type, packed)
+        ? getOutputName(item.uploadIndex, type, packed)
         : item.file.name.replace(/\.[^.]+$/, '') + '_line.png';
       zip.file(name, blob);
       packed++;
@@ -348,10 +346,10 @@ function getOutputName(uploadIndex, type, packedCount = 0) {
 /** 下載單張 */
 function downloadSingle(item) {
   if (!item.outUrl) return;
-  const uploadIndex = state.items.indexOf(item);
   const type = els.stickerType.value;
+  // 使用穩定的 uploadIndex，不受刪除操作影響
   const name = els.autoRename.checked
-    ? getOutputName(uploadIndex, type)
+    ? getOutputName(item.uploadIndex, type)
     : item.file.name.replace(/\.[^.]+$/, '') + '_line.png';
   fetch(item.outUrl)
     .then(r => r.blob())
@@ -411,16 +409,21 @@ function cardClass(item) {
 function cardInnerHTML(item) {
   const thumbSrc = item.outUrl || item.origUrl;
   const statusInfo = getStatusInfo(item);
-  const uploadIndex = state.items.indexOf(item);
+  // 使用穩定的 uploadIndex，就算刪除其他圖片也不會變
+  const uploadIndex = item.uploadIndex;
   // 預覽輸出檔名（反映目前下拉選單設定）
   const previewName = els.autoRename.checked
     ? getOutputName(uploadIndex, els.stickerType.value)
     : item.file.name.replace(/\.[^.]+$/, '') + '_line.png';
+  // 防止檔名內容破壞 HTML 
+  const safeName = item.file.name
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   return `
-    <img class="card-thumb" src="${thumbSrc}" alt="${item.file.name}" loading="lazy" />
+    <img class="card-thumb" src="${thumbSrc}" alt="${safeName}" loading="lazy" />
     <div class="card-info">
-      <div class="card-name" title="${item.file.name}">${item.file.name}</div>
+      <div class="card-name" title="${safeName}">${safeName}</div>
       <div class="card-meta">
         <span>${item.outW ? `${item.outW}×${item.outH}` : '原始'}</span>
         <span class="card-status ${statusInfo.cls}">${statusInfo.text}</span>
@@ -519,9 +522,15 @@ async function addFiles(files) {
     return;
   }
 
+  // 先清除 empty-state（只在辭圈前判斷一次）
+  if ($('.empty-state', els.previewGrid)) {
+    els.previewGrid.innerHTML = '';
+  }
+
   for (const file of imageFiles) {
     const item = {
-      id:      state.nextId++,
+      id:          state.nextId++,
+      uploadIndex: state.items.length, // 穩定索引，删除其他圖片後不會變動
       file,
       origUrl: URL.createObjectURL(file),
       outUrl:  null,
@@ -532,11 +541,6 @@ async function addFiles(files) {
       selected: false,
     };
     state.items.push(item);
-
-    // 若 grid 只有 empty-state，清空後重建
-    if ($('.empty-state', els.previewGrid)) {
-      els.previewGrid.innerHTML = '';
-    }
     const card = buildCard(item);
     els.previewGrid.appendChild(card);
   }
@@ -610,10 +614,18 @@ function updateToast(toast, title, pct, sub = '') {
   if (!toast || !toast.parentNode) return;
   const titleEl = toast.querySelector('.toast-title');
   const barEl   = toast.querySelector('.toast-progress-bar');
-  const subEl   = toast.querySelector('.toast-sub');
+  let subEl      = toast.querySelector('.toast-sub');
   if (titleEl) titleEl.textContent = title;
   if (barEl)   barEl.style.width = pct + '%';
-  if (subEl && sub) subEl.textContent = sub;
+  if (sub) {
+    if (!subEl) {
+      // 如果原始 toast 沒有 sub 區塊，動態建立
+      subEl = document.createElement('div');
+      subEl.className = 'toast-sub';
+      toast.appendChild(subEl);
+    }
+    subEl.textContent = sub;
+  }
 }
 
 function hideToast(toast) {
@@ -644,14 +656,14 @@ async function generateFullSet() {
     showToast('⚠️ 請先上傳圖片', 2000);
     return;
   }
-  showToast('📦 生成完整套組功能', 3000, '將依序以三種規格轉換並打包下載');
 
   const zip = new JSZip();
-  const toast = showToast('📦 生成完整套組中…', 0);
+  const toast = showToast('📦 生成完整套組中…', 0, '正在轉換三種規格並打包');
+
   const configs = [
-    { ...STICKER_PRESETS.sticker, key: 'sticker', folder: 'stickers' },
-    { ...STICKER_PRESETS.main,    key: 'main',    folder: 'main'     },
-    { ...STICKER_PRESETS.tab,     key: 'tab',     folder: 'tab'      },
+    { ...STICKER_PRESETS.sticker, key: 'sticker', folder: 'stickers', padding: 10 },
+    { ...STICKER_PRESETS.main,    key: 'main',    folder: 'main',     padding: 10 },
+    { ...STICKER_PRESETS.tab,     key: 'tab',     folder: 'tab',      padding: 2  },
   ];
 
   let processed = 0;
@@ -662,7 +674,8 @@ async function generateFullSet() {
     for (let i = 0; i < state.items.length; i++) {
       const item = state.items[i];
       processed++;
-      updateToast(toast,
+      updateToast(
+        toast,
         `📦 生成中… (${processed}/${total})`,
         (processed / total) * 100,
         `[${cfg.folder}] ${item.file.name}`
@@ -672,12 +685,13 @@ async function generateFullSet() {
         const blob = await processImageBitmap(bitmap, {
           targetW: cfg.w,
           targetH: cfg.h,
-          padding: cfg.key === 'tab' ? 2 : 10,
+          padding: cfg.padding,
           fitMode: 'contain',
           bgColor: null,
         });
         bitmap.close();
-        const name = `${cfg.key}_${String(i + 1).padStart(2, '0')}.png`;
+        // 全部使用數字命名，方便使用者後續自行選用哪張做 main/tab
+        const name = `${String(i + 1).padStart(2, '0')}.png`;
         folder.file(name, blob);
       } catch (e) { console.error(e); }
       await nextFrame();
@@ -687,7 +701,7 @@ async function generateFullSet() {
   const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
   triggerDownload(zipBlob, 'line_sticker_full_set.zip');
   hideToast(toast);
-  showToast('✅ 完整套組下載完成！', 4000, `包含 stickers / main / tab 三個資料夾`);
+  showToast('✅ 完整套組下載完成！', 4000, `包含 stickers / main / tab 三個資料夾，各內用 01.png、02.png… 命名`);
 }
 
 // ══════════════════════════════════════════
