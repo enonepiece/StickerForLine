@@ -281,14 +281,15 @@
     <div class="container">
       <p>LINE 貼圖轉換工具 · 圖片處理完全在您的瀏覽器本機進行，不上傳任何伺服器 🔒</p>
       <p style="margin-top:4px;">規格參考：<a href="https://creator.line.me/zh-hant/guideline/sticker/" target="_blank" rel="noopener">LINE Creators Market 官方製作準則</a></p>
+      <p style="margin-top:8px;">Made by <a href="https://tw.linkedin.com/in/andrew-chen-a76900264" target="_blank" rel="noopener">Andrew Chen</a></p>
     </div>
   </footer>
 
   <!-- ══ TOAST 容器 ══ -->
   <div class="toast-container" id="toast-container" aria-live="polite" aria-label="通知"></div>
 
-  <!-- JSZip CDN -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- JSZip 本地版（避免離線環境或 CDN 失效） -->
+  <script src="jszip.min.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
